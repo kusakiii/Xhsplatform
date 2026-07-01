@@ -1,0 +1,55 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      routes:
+        # ===== xhs-user 服务路由 =====
+        # 所有 /user/** 请求通过 Nacos 负载均衡转发到 xhs-user 服务
+        - id: xhs-user
+          uri: lb://xhs-user
+          predicates:
+            - Path=/user/**
+          filters:
+            # 去除一级前缀 /user，转发到下游的路径形如 /auth/login、/info
+            - StripPrefix=1
+
+        # ===== xhs-post 笔记服务路由 =====
+        - id: xhs-post
+          uri: lb://xhs-post
+          predicates:
+            - Path=/post/**,/oss/**
+
+        # ===== xhs-interaction 互动服务路由 =====
+        - id: xhs-interaction
+          uri: lb://xhs-interaction
+          predicates:
+            - Path=/interaction/**
+  # ==== Redis 配置（Sa-Token 分布式会话存储） ====
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: 123456
+      database: 0
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+# ==== Sa-Token 配置 ====
+sa-token:
+  # Token 名称
+  token-name: Authorization
+  # Token 有效期（30 天，单位：秒）
+  timeout: 2592000
+  # Token 临时有效期（3 天内无操作自动续期）
+  activity-timeout: 259200
+  # 允许同一账号并发登录
+  is-concurrent: true
+  # Token 风格：uuid
+  token-style: uuid
+  # 从请求头读取 Token
+  is-read-header: true

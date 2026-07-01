@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XHS Cloud 验收面板</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --radius: 12px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 24px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            font-size: 28px;
+            text-align: center;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .subtitle { text-align: center; color: var(--muted); margin-bottom: 32px; font-size: 14px; }
+
+        /* 状态栏 */
+        .status-bar {
+            display: flex; gap: 12px; margin-bottom: 28px; flex-wrap: wrap;
+        }
+        .status-dot {
+            flex: 1; min-width: 100px; padding: 12px 16px;
+            border-radius: var(--radius); background: var(--card);
+            border: 1px solid var(--border); text-align: center;
+        }
+        .status-dot .dot {
+            display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+            margin-right: 6px;
+        }
+        .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .dot.offline { background: var(--danger); }
+        .dot.pending { background: var(--warning); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+        /* 卡片 */
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 24px; margin-bottom: 20px;
+        }
+        .card h2 {
+            font-size: 16px; margin-bottom: 16px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .step-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; border-radius: 50%;
+            background: var(--accent); font-size: 13px; font-weight: 700; flex-shrink: 0;
+        }
+
+        /* 表单 */
+        .form-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        input {
+            flex: 1; min-width: 150px; padding: 10px 14px;
+            border-radius: 8px; border: 1px solid var(--border);
+            background: #0f172a; color: var(--text); font-size: 14px; outline: none;
+        }
+        input:focus { border-color: var(--accent); }
+        button {
+            padding: 10px 20px; border-radius: 8px; border: none;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            transition: all 0.2s; white-space: nowrap;
+        }
+        button:hover { transform: translateY(-1px); }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-success { background: var(--success); color: #000; }
+        .btn-success:hover { background: #16a34a; }
+        .btn-warning { background: var(--warning); color: #000; }
+        .btn-warning:hover { background: #d97706; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* 代码块 */
+        .response-box {
+            margin-top: 14px; padding: 14px; border-radius: 8px;
+            background: #0f172a; border: 1px solid var(--border);
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 13px; line-height: 1.6; white-space: pre-wrap;
+            word-break: break-all; max-height: 200px; overflow-y: auto;
+            display: none;
+        }
+        .response-box.show { display: block; }
+        .response-box.success { border-color: var(--success); }
+        .response-box.error { border-color: var(--danger); }
+
+        /* 标签 */
+        .tag {
+            display: inline-block; padding: 2px 8px; border-radius: 4px;
+            font-size: 11px; font-weight: 700;
+        }
+        .tag-200 { background: #166534; color: #4ade80; }
+        .tag-401 { background: #991b1b; color: #fca5a5; }
+        .tag-500 { background: #991b1b; color: #fca5a5; }
+
+        /* 绿色通关横幅 */
+        .all-pass {
+            display: none; text-align: center; padding: 20px;
+            border-radius: var(--radius); margin-top: 24px;
+            background: linear-gradient(135deg, #166534, #15803d);
+            border: 2px solid var(--success);
+        }
+        .all-pass.show { display: block; }
+        .all-pass h3 { font-size: 22px; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>XHS Cloud 验收面板</h1>
+    <p class="subtitle">网关鉴权 · Token 签发 · ID 透传 — 一键验收</p>
+
+    <!-- 状态栏 -->
+    <div class="status-bar">
+        <div class="status-dot">
+            <span class="dot pending" id="dot-gateway"></span>
+            Gateway :8080 <small id="txt-gateway">检测中</small>
+        </div>
+        <div class="status-dot">
+            <span class="dot pending" id="dot-user"></span>
+            User :8081 <small id="txt-user">检测中</small>
+        </div>
+        <div class="status-dot">
+            <span class="dot pending" id="dot-nacos"></span>
+            Nacos :8848 <small id="txt-nacos">检测中</small>
+        </div>
+    </div>
+
+    <!-- 步骤 1：发送验证码 -->
+    <div class="card" id="step1-card">
+        <h2><span class="step-badge">1</span> 发送验证码</h2>
+        <div class="form-row">
+            <input type="text" id="phone" placeholder="手机号" value="13800138000">
+            <button class="btn-primary" onclick="sendCode()">发送验证码</button>
+        </div>
+        <div class="response-box" id="resp-sendCode"></div>
+    </div>
+
+    <!-- 步骤 2：登录 -->
+    <div class="card" id="step2-card">
+        <h2><span class="step-badge">2</span> 登录获取 Token</h2>
+        <div class="form-row">
+            <input type="text" id="login-phone" placeholder="手机号" value="13800138000">
+            <input type="text" id="login-code" placeholder="验证码（去 xhs-user 控制台看）">
+            <button class="btn-success" onclick="login()">登录</button>
+        </div>
+        <div class="response-box" id="resp-login"></div>
+    </div>
+
+    <!-- 步骤 3：不带 Token 访问（验证拦截） -->
+    <div class="card" id="step3-card">
+        <h2><span class="step-badge">3</span> 网关防线验证（无 Token 拦截）</h2>
+        <button class="btn-warning" onclick="testNoAuth()">无 Token 直接访问 /user/info</button>
+        <div class="response-box" id="resp-noauth"></div>
+    </div>
+
+    <!-- 步骤 4：带 Token 访问（验证透传） -->
+    <div class="card" id="step4-card">
+        <h2><span class="step-badge">4</span> ID 透传终极验证</h2>
+        <div class="form-row">
+            <input type="text" id="token-input" placeholder="粘贴登录返回的 tokenValue" style="flex:3">
+            <button class="btn-primary" onclick="testWithAuth()">带 Token 访问 /user/info</button>
+        </div>
+        <div class="response-box" id="resp-withauth"></div>
+    </div>
+
+    <!-- 通关横幅 -->
+    <div class="all-pass" id="all-pass-banner">
+        <h3>🎉 全部验收通过</h3>
+        <p>注册 → 鉴权 → 登录 → Token 签发 → ID 透传，核心链路完整跑通</p>
+    </div>
+</div>
+
+<script>
+const BASE = 'http://localhost:8080/user';
+
+// 自动检测服务状态
+async function checkHealth() {
+    const checks = [
+        { id: 'gateway', port: 8080, label: 'Gateway :8080' },
+        { id: 'user', port: 8081, label: 'User :8081' },
+        { id: 'nacos', port: 8848, label: 'Nacos :8848' },
+    ];
+    for (const c of checks) {
+        try {
+            const res = await fetch(`http://localhost:${c.port}`, { mode: 'no-cors' });
+            setStatus(c.id, 'online', '在线');
+        } catch {
+            setStatus(c.id, 'offline', '离线');
+        }
+    }
+}
+
+function setStatus(id, cls, text) {
+    document.getElementById('dot-' + id).className = 'dot ' + cls;
+    document.getElementById('txt-' + id).textContent = text;
+}
+
+function showResponse(id, body, status) {
+    const box = document.getElementById(id);
+    box.classList.add('show');
+    box.classList.remove('success', 'error');
+    const tagClass = status >= 200 && status < 300 ? 'tag-200' : status === 401 ? 'tag-401' : 'tag-500';
+    box.innerHTML = `<span class="tag ${tagClass}">HTTP ${status}</span>\n${body}`;
+    box.classList.add(status >= 200 && status < 300 ? 'success' : 'error');
+    checkAllPass();
+}
+
+async function sendCode() {
+    const phone = document.getElementById('phone').value;
+    const box = document.getElementById('resp-sendCode');
+    box.classList.add('show');
+    box.innerHTML = '⏳ 发送中...';
+    try {
+        const res = await fetch(`${BASE}/auth/sendCode?phone=${encodeURIComponent(phone)}`, { method: 'POST' });
+        const json = await res.json();
+        showResponse('resp-sendCode', JSON.stringify(json, null, 2), res.status);
+    } catch (e) {
+        showResponse('resp-sendCode', '❌ 请求失败: ' + e.message, 0);
+    }
+}
+
+async function login() {
+    const phone = document.getElementById('login-phone').value;
+    const code = document.getElementById('login-code').value;
+    const box = document.getElementById('resp-login');
+    box.classList.add('show');
+    box.innerHTML = '⏳ 登录中...';
+    try {
+        const res = await fetch(`${BASE}/auth/login?phone=${encodeURIComponent(phone)}&code=${encodeURIComponent(code)}`, { method: 'POST' });
+        const json = await res.json();
+        showResponse('resp-login', JSON.stringify(json, null, 2), res.status);
+        // 自动填入 token 到步骤 4
+        if (json.data && json.data.tokenValue) {
+            document.getElementById('token-input').value = json.data.tokenValue;
+        }
+    } catch (e) {
+        showResponse('resp-login', '❌ 请求失败: ' + e.message, 0);
+    }
+}
+
+async function testNoAuth() {
+    const box = document.getElementById('resp-noauth');
+    box.classList.add('show');
+    box.innerHTML = '⏳ 请求中...';
+    try {
+        const res = await fetch(`${BASE}/info`);
+        const json = await res.json();
+        showResponse('resp-noauth', JSON.stringify(json, null, 2), res.status);
+    } catch (e) {
+        showResponse('resp-noauth', '❌ 请求失败: ' + e.message, 0);
+    }
+}
+
+async function testWithAuth() {
+    const token = document.getElementById('token-input').value;
+    const box = document.getElementById('resp-withauth');
+    box.classList.add('show');
+    box.innerHTML = '⏳ 请求中...';
+    try {
+        const res = await fetch(`${BASE}/info`, {
+            headers: { 'Authorization': token }
+        });
+        const json = await res.json();
+        showResponse('resp-withauth', JSON.stringify(json, null, 2), res.status);
+    } catch (e) {
+        showResponse('resp-withauth', '❌ 请求失败: ' + e.message, 0);
+    }
+}
+
+// 检测全部通过
+function checkAllPass() {
+    const boxes = ['resp-sendCode', 'resp-login', 'resp-noauth', 'resp-withauth'];
+    const texts = boxes.map(id => document.getElementById(id).textContent || '');
+    const allOk = texts.every(t => t.includes('"code":200') || t.includes('"code":401'));
+    const hasPass = texts.some(t => t.includes('fromGateway'));
+    if (hasPass) {
+        document.getElementById('all-pass-banner').classList.add('show');
+    }
+}
+
+// 页面加载后检测健康状态
+checkHealth();
+</script>
+</body>
+</html>

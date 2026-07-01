@@ -1,0 +1,51 @@
+server:
+  port: 8081
+
+spring:
+  # ==== 数据源配置 ====
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/xhs_cloud?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  # ==== Redis 配置（Sa-Token 分布式会话 + 验证码缓存） ====
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: 123456
+      database: 0
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+# ==== Sa-Token 配置 ====
+sa-token:
+  # Token 名称
+  token-name: Authorization
+  # Token 有效期（30 天，单位：秒）
+  timeout: 2592000
+  # Token 临时有效期
+  activity-timeout: 259200
+  # 允许同一账号并发登录
+  is-concurrent: true
+  # Token 风格
+  token-style: uuid
+  # 从请求头读取 Token（与 Gateway 保持一致）
+  is-read-header: true
+
+# ==== MyBatis-Plus 配置 ====
+mybatis-plus:
+  configuration:
+    # 下划线转驼峰
+    map-underscore-to-camel-case: true
+    # SQL 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      # 逻辑删除
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
